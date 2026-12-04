@@ -1,0 +1,10 @@
+pypdf>=4.0
+python-docx>=1.1
+PyYAML>=6.0
+# Optional LLM providers:
+# anthropic>=0.116   # KM_LLM=anthropic
+# openai>=1.60       # KM_LLM=openai or KM_LLM=kimi
+# Optional web UI (km ui / streamlit run streamlit_app.py):
+# streamlit>=1.50
+# Optional LightRAG knowledge-graph stage (km ingest --graph):
+# lightrag-hku>=1.5.8,<1.6

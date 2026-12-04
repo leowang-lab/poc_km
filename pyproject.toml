@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grounded-km-assistant"
+version = "0.1.0"
+description = "Knowledge-management assistant that routes questions to documents, SQL or both, and only releases answers backed by evidence."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pypdf>=4.0",
+    "python-docx>=1.1",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.116"]
+openai = ["openai>=1.60"]  # OpenAI, Kimi and other OpenAI-compatible APIs
+llm = ["anthropic>=0.116", "openai>=1.60"]
+ui = ["streamlit>=1.50"]
+# LightRAG knowledge-graph stage (km ingest --graph). Pinned to the tested minor version:
+# the integration uses aquery_data with caller-supplied keywords and doc-status records.
+graph = ["lightrag-hku>=1.5.8,<1.6"]
+
+[project.scripts]
+km = "km_assistant.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

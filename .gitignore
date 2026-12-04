@@ -1,0 +1,17 @@
+# Generated stores (rebuild with `km ingest`)
+var/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Local secrets
+.env
+
+# Downloaded third-party corpora (e.g. scripts/fetch_hkma_brdr.py): share the script, not the files
+corpora/
