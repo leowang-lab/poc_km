@@ -1,0 +1,13 @@
+quarter,product,complaints_received,resolved_within_30_days,escalated
+2026-Q1,Credit Cards,210,195,6
+2026-Q1,Mortgages,64,60,2
+2026-Q1,Deposits,88,85,1
+2026-Q1,Insurance,41,33,4
+2026-Q2,Credit Cards,225,207,7
+2026-Q2,Mortgages,70,61,3
+2026-Q2,Deposits,92,90,1
+2026-Q2,Insurance,45,38,5
+2026-Q3,Credit Cards,240,221,9
+2026-Q3,Mortgages,73,62,4
+2026-Q3,Deposits,90,88,0
+2026-Q3,Insurance,52,43,6

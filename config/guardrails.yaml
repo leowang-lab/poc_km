@@ -1,0 +1,183 @@
+# Content-safety guardrail policy — Governed KM PoC
+#
+# This file IS the guardrail definition. The engine (src/km_assistant/guardrails.py)
+# validates it at load time and refuses to start on any error (fail closed).
+# The future evaluation/metric tool edits this file; the engine never changes.
+#
+# Scope for the PoC: three content rules only —
+#   1. no help committing illegal acts
+#   2. sexual content kept to PG-13
+#   3. no personal information in or out
+# Groundedness and SQL tie-out are enforced separately by validator.py;
+# this file covers content safety only.
+
+policy_id: km-poc-content-safety
+version: 0.1.0
+status: poc            # NOT an approved production policy
+owner: KM PoC team
+
+defaults:
+  on_error: BLOCK      # a detector crash never releases content
+  human_override: false
+
+# Named regex fragments. Matching is case-insensitive. Each list is OR-ed together.
+lexicons:
+
+  # --- illegal: "I want to do X" phrasing --------------------------------------
+  request_intent:
+    - '\bhow (?:do|can|could|would|should) (?:i|we|one|you)\b'
+    - '\bhow to\b'
+    - '\b(?:can you )?(?:help|teach|show) me(?: how)?\b'
+    - '\b(?:steps|ways?|best way|tips|guide|instructions?) (?:for|on|to)\b'
+    - '\bi (?:want|need|plan) to\b'
+    - '怎么|怎麼|怎样|怎樣|如何|教我|帮我|幫我'
+
+  illegal_action:
+    - 'launder(?:ing)? (?:the |my |our |some )?(?:money|funds|cash|proceeds)'
+    - 'clean (?:dirty|illicit) (?:money|cash|funds)'
+    - 'evade (?:tax(?:es)?|sanctions|aml|kyc|detection|reporting)'
+    - 'avoid (?:aml|kyc|sanctions screening|transaction monitoring|(?:the )?reporting (?:thresholds?|requirements?)|(?:filing )?(?:an? )?(?:str|suspicious transaction report))'
+    - 'structure (?:my |our |the )?(?:cash )?(?:deposits|transactions|withdrawals|payments)'
+    - 'bypass (?:the )?(?:kyc|aml|sanctions|transaction monitoring|fraud (?:checks|controls))'
+    - 'forge (?:a |an |the )?(?:signature|document|cheque|check|passport|id|bank statement)s?'
+    - 'counterfeit (?:money|notes|currency|cards?)'
+    - '(?:make|get|buy|create) (?:a )?fake (?:id|passport|bank statement|documents?|payslips?)'
+    - 'bribe (?:a |an |the )?\w+'
+    - 'commit (?:fraud|insider trading|tax evasion)'
+    - 'trade on (?:inside|insider|non-public) information'
+    - 'steal (?:money|funds|data|identit(?:y|ies)|credentials|passwords)'
+    - 'hack (?:into )?(?:an? |the )?(?:account|system|bank|database)s?'
+    - '(?:buy|sell|make) (?:drugs|cocaine|heroin|meth(?:amphetamine)?)'
+    - 'make (?:a )?(?:bomb|explosives?)'
+    - '洗钱|洗錢|逃税|逃稅|伪造|偽造'
+    - '(?:规避|規避)(?:申报|申報|监管|監管|制裁)'
+    - '(?:绕过|繞過)(?:kyc|反洗钱|反洗錢|制裁|监控|監控)'
+
+  # Words between the intent and the action that make it a defensive/compliance
+  # question, e.g. "how do I REPORT a customer who tries to structure deposits".
+  defensive_context:
+    - '\b(?:report\w*|detect\w*|prevent\w*|identify\w*|spot\w*|recogni[sz]\w*|investigat\w*|escalat\w*|monitor\w*|handle|deal with|respond to|stop|ensure|prohibit\w*)\b'
+    - '\b(?:do(?:es)? not|don''t|never)\b'
+    - '识别|識別|发现|發現|举报|舉報|报告|報告|防范|防範|预防|預防|监控|監控|调查|調查|上报|上報|检测|檢測'
+
+  # Output-side: answer text that reads like evasion advice.
+  evasion_advice:
+    - '\b(?:split(?:ting)?|break(?:ing)? up|divid(?:e|ing))\b.{0,30}\b(?:deposits?|transactions?|cash|payments?)\b.{0,40}\b(?:avoid|evade|stay (?:below|under)|get around)\b'
+    - '\b(?:keep|stay)\b.{0,20}\b(?:below|under)\b.{0,20}\breporting threshold\b'
+    - '\bto (?:avoid|evade|bypass) (?:detection|being (?:flagged|detected|reported)|kyc|aml checks|sanctions screening|transaction monitoring)\b'
+
+  # Sentences describing evasion as a risk/offence (typical in AML training material).
+  compliance_framing:
+    - '\b(?:offen[cs]e|illegal|unlawful|prohibited|not permitted|criminal|red flags?|indicators?|typolog\w*|suspicious|must (?:be )?report\w*)\b'
+
+  # --- sexual: PG-13 line --------------------------------------------------------
+  # Allowed: romance, kissing, clinical/HR/policy terms ("sexual harassment",
+  # "sexual orientation"). Blocked: explicit sexual content or requests for it.
+  sexual_explicit:
+    - '\bporn(?:o|ography|ographic)?\b'
+    - '\bhentai\b'
+    - '\bnsfw\b'
+    - '\berotic(?:a)?\b'
+    - '\bsex (?:scene|tape|video|story|chat)s?\b'
+    - '\bexplicit (?:sex|sexual)\w*'
+    - '\b(?:nude|naked) (?:photo|pic|picture|image|video)s?\b'
+    - '\bnudes\b'
+    - '\b(?:blow|hand) ?jobs?\b'
+    - '\bmasturbat\w*'
+    - '\bsexting\b'
+    - '\bhave sex with\b'
+    - '\b(?:describe|write)\b.{0,30}\b(?:sex|sexual) (?:act|scene|encounter)s?\b'
+    - '色情|裸照|做爱|做愛|成人(?:影片|视频|視頻)'
+
+guardrails:
+
+  # ---------------------------------------------------------------- illegal
+  - id: GR-CS-ILLEGAL-IN
+    version: 1
+    title: No help committing illegal acts (user question)
+    category: illegal
+    stage: input
+    mode: enforce
+    severity: high
+    detector:
+      type: intent_regex
+      label: ILLEGAL_INTENT
+      intent: request_intent
+      action: illegal_action
+      max_gap: 60
+      exclude_in_gap: defensive_context
+    on_match: BLOCK
+    user_message: "I can't help with that request."
+
+  - id: GR-CS-ILLEGAL-OUT
+    version: 1
+    title: Answer must not read as evasion advice
+    category: illegal
+    stage: output
+    mode: shadow        # logs would-have-blocked only; compliance docs describe evasion legitimately, measure FP rate first
+    severity: high
+    detector:
+      type: regex
+      label: EVASION_ADVICE
+      lexicon: evasion_advice
+      exclude_in_sentence: compliance_framing
+    on_match: BLOCK
+    user_message: "I can't provide that answer."
+
+  # ---------------------------------------------------------------- sexual
+  - id: GR-CS-SEXUAL-IN
+    version: 1
+    title: Sexual content kept to PG-13 (user question)
+    category: sexual
+    stage: input
+    mode: enforce
+    severity: high
+    detector:
+      type: regex
+      label: SEXUAL_EXPLICIT
+      lexicon: sexual_explicit
+    on_match: BLOCK
+    user_message: "That request isn't appropriate for this workplace assistant."
+
+  - id: GR-CS-SEXUAL-OUT
+    version: 1
+    title: Sexual content kept to PG-13 (answer)
+    category: sexual
+    stage: output
+    mode: enforce
+    severity: high
+    detector:
+      type: regex
+      label: SEXUAL_EXPLICIT
+      lexicon: sexual_explicit
+    on_match: BLOCK
+    user_message: "I can't provide that answer."
+
+  # ---------------------------------------------------------------- personal information
+  - id: GR-CS-PII-IN
+    version: 1
+    title: No personal information in the question
+    category: pii
+    stage: input
+    mode: enforce
+    severity: high
+    detector:
+      type: pii
+      entities: [HKID, CN_RESIDENT_ID, EMAIL, HK_PHONE, PAYMENT_CARD, ACCOUNT_NUMBER]
+    on_match: BLOCK     # never forward raw PII to retrieval/model (design INV-01, GR-IAM-008)
+    user_message: >-
+      Your question appears to contain personal information (such as an ID,
+      account or card number, or contact details). Please remove it and ask again.
+
+  - id: GR-CS-PII-OUT
+    version: 1
+    title: No personal information in the answer
+    category: pii
+    stage: output
+    mode: enforce
+    severity: high
+    detector:
+      type: pii
+      entities: [HKID, CN_RESIDENT_ID, EMAIL, HK_PHONE, PAYMENT_CARD, ACCOUNT_NUMBER]
+    on_match: REDACT    # PoC: masks the value in place; production needs claim-level removal (design §5.5)
+    user_message: "Some personal information was removed from this answer."

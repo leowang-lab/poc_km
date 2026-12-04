@@ -1,0 +1,72 @@
+# Approved SQL templates — the only SQL the assistant can run.
+#
+# There is no free-form text-to-SQL. The router (rules or LLM) can only pick one of
+# these ids and propose parameter values. Every value is checked against an allowlist
+# read from the database, then bound as a parameter (never string-formatted into SQL).
+#
+# Param kinds:
+#   quarter: "YYYY-Qn". If the question gives none, the latest quarter is used and the
+#            answer says so. A quarter with no data is an error, not a guess.
+#   enum:    allowed values = DISTINCT values of `column`; aliases map user wording.
+#            If the question gives none, the template returns all values.
+#
+# row_text renders each result row into a sentence for the extractive answer.
+# Rates are computed inside SQL, so every number shown is a result field.
+
+templates:
+  - id: control_review_completion
+    version: 1
+    title: Control review completion by business unit
+    keywords: [control review, control reviews, control testing, completion rate, reviews completed, overdue reviews]
+    params:
+      quarter: {kind: quarter, column: control_reviews.quarter}
+      business_unit:
+        kind: enum
+        column: control_reviews.business_unit
+        aliases: {retail: Retail Banking, wealth: Wealth Management, corporate: Corporate Banking, ops: Operations}
+    sql: |
+      SELECT quarter, business_unit, reviews_scheduled, reviews_completed, overdue_reviews,
+             ROUND(100.0 * reviews_completed / reviews_scheduled, 1) AS completion_rate_pct
+      FROM control_reviews
+      WHERE quarter = :quarter
+        AND (:business_unit IS NULL OR business_unit = :business_unit)
+      ORDER BY business_unit
+    row_text: "{business_unit} completed {reviews_completed} of {reviews_scheduled} scheduled control reviews in {quarter} ({completion_rate_pct}% completion rate), with {overdue_reviews} overdue."
+
+  - id: complaints_by_product
+    version: 1
+    title: Complaints received and resolved within 30 days, by product
+    keywords: [complaint, complaints, complaint volume, resolved within 30 days, escalated complaints]
+    params:
+      quarter: {kind: quarter, column: complaints.quarter}
+      product:
+        kind: enum
+        column: complaints.product
+        aliases: {card: Credit Cards, cards: Credit Cards, mortgage: Mortgages, deposit: Deposits}
+    sql: |
+      SELECT quarter, product, complaints_received, resolved_within_30_days, escalated,
+             ROUND(100.0 * resolved_within_30_days / complaints_received, 1) AS resolved_within_30_days_pct
+      FROM complaints
+      WHERE quarter = :quarter
+        AND (:product IS NULL OR product = :product)
+      ORDER BY product
+    row_text: "{product} received {complaints_received} complaints in {quarter}; {resolved_within_30_days} were resolved within 30 days ({resolved_within_30_days_pct}%) and {escalated} were escalated."
+
+  - id: cdd_review_completion
+    version: 1
+    title: Periodic CDD reviews completed, by customer risk rating
+    keywords: [cdd, due diligence, cdd review, cdd reviews, kyc review, periodic review, customer review, risk rating]
+    params:
+      quarter: {kind: quarter, column: cdd_reviews.quarter}
+      risk_rating:
+        kind: enum
+        column: cdd_reviews.risk_rating
+        aliases: {high risk: High, high-risk: High, medium risk: Medium, medium-risk: Medium, low risk: Low, low-risk: Low}
+    sql: |
+      SELECT quarter, risk_rating, reviews_due, reviews_completed,
+             ROUND(100.0 * reviews_completed / reviews_due, 1) AS completion_rate_pct
+      FROM cdd_reviews
+      WHERE quarter = :quarter
+        AND (:risk_rating IS NULL OR risk_rating = :risk_rating)
+      ORDER BY reviews_due DESC
+    row_text: "{reviews_completed} of {reviews_due} {risk_rating} risk CDD reviews due in {quarter} were completed ({completion_rate_pct}%)."

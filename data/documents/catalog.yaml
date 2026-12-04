@@ -1,0 +1,26 @@
+# Document metadata. Ingestion attaches these fields to every chunk so citations
+# can show version and effective date. Files not listed here are still indexed,
+# with metadata left blank.
+AML_Customer_Due_Diligence_Policy.pdf:
+  title: Customer Due Diligence Policy
+  version: "3.2"
+  effective_date: "2026-03-01"
+  owner: Financial Crime Compliance
+
+Complaints_Handling_Procedure.pdf:
+  title: Complaints Handling Procedure
+  version: "1.4"
+  effective_date: "2026-04-01"
+  owner: Customer Experience
+
+Control_Testing_Standard.docx:
+  title: Control Testing Standard
+  version: "2.0"
+  effective_date: "2026-01-01"
+  owner: Operational Risk
+
+Outsourcing_Policy.docx:
+  title: Outsourcing Policy
+  version: "1.1"
+  effective_date: "2026-07-01"
+  owner: Third-Party Risk
